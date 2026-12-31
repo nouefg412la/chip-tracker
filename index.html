@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>台股籌碼追蹤面板</title>
+<meta name="claude:search" content="台股籌碼追蹤面板。可匯入自己的資料，查看三大法人與投信買賣超排行，以及集保千張大戶持股比例、股東人數的每週變化與籌碼集中或分散訊號。類似籌碼小宇、Goodinfo 的籌碼分析工具。">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f6f7f9;--card:#fff;--tx:#1c2430;--mu:#6b7686;--bd:#e1e5eb;--ac:#2f6fed;--up:#d93636;--dn:#1a9a53;--wn:#fff3d6;--wt:#7a5600;--ok:#e3f6ec;--okt:#0e6b3a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--card:#1b212a;--tx:#e8ecf2;--mu:#98a3b3;--bd:#2c3542;--ac:#6b9bff;--up:#ff6b6b;--dn:#4cd08a;--wn:#3a3015;--wt:#f2cf73;--ok:#133524;--okt:#7fe0ae}}
+:root[data-theme="dark"]{--bg:#12161c;--card:#1b212a;--tx:#e8ecf2;--mu:#98a3b3;--bd:#2c3542;--ac:#6b9bff;--up:#ff6b6b;--dn:#4cd08a;--wn:#3a3015;--wt:#f2cf73;--ok:#133524;--okt:#7fe0ae}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:1000px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0}
+.sub{color:var(--mu);font-size:13px}
+.banner{background:var(--wn);color:var(--wt);border-radius:10px;padding:8px 12px;margin:10px 0;font-size:13px}
+.tabs{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap}
+.tabs button{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+.tabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer}
+button.g{background:transparent;color:var(--mu);border:1px solid var(--bd)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+select,input,textarea{padding:6px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+textarea{width:100%;min-height:110px;font-size:13px;font-family:ui-monospace,monospace}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th.l,td.l{text-align:left}
+th{font-size:12px;color:var(--mu);font-weight:500}
+tr.cl{cursor:pointer}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:12px}
+.t1{background:var(--ok);color:var(--okt)}.t2{background:var(--wn);color:var(--wt)}
+.hide{display:none}
+h2{font-size:16px;margin:0 0 6px}
+.empty{color:var(--mu);text-align:center;padding:18px}
+</style>
+</head>
+<body>
+<main>
+<h1>台股籌碼追蹤面板</h1>
+<div class="sub">法人買賣超排行・千張大戶籌碼變化</div>
+<div class="banner" id="bn"></div>
+<div class="tabs">
+<button data-t="rk" class="on">買賣超排行</button>
+<button data-t="hd">大戶籌碼變化</button>
+<button data-t="im">匯入資料</button>
+</div>
+
+<section id="rk" class="card">
+<div class="bar">
+<select id="r_dir"><option value="1">買超</option><option value="-1">賣超</option></select>
+<select id="r_src"><option value="all">三大合計</option><option value="fi">外資</option><option value="it">投信</option><option value="dl">自營商</option></select>
+<select id="r_per"><option value="1">當日</option><option value="5">近 5 日</option><option value="20">近 20 日</option></select>
+<span class="sub" id="r_info"></span>
+</div>
+<div class="tw"><table><thead><tr><th>#</th><th class="l">股票</th><th>買賣超（張）</th></tr></thead><tbody id="r_body"></tbody></table></div>
+<div class="sub" style="margin-top:6px">點一檔股票可跳到它的大戶變化。</div>
+</section>
+
+<section id="hd" class="card hide">
+<div class="bar">
+<input id="h_q" placeholder="搜尋代號或名稱"><select id="h_tier"><option value="100">100 張以上</option><option value="400">400 張以上</option><option value="1000" selected>1000 張以上</option></select>
+<select id="h_ord"><option value="1">大戶週增最多</option><option value="-1">大戶週減最多</option></select>
+</div>
+<div class="tw"><table><thead><tr><th>股票</th><th>資料日</th><th>大戶持股 %</th><th>週變化</th><th>大戶人數</th><th>總股東數</th><th>走勢</th><th class="l">訊號</th></tr></thead><tbody id="h_body"></tbody></table></div>
+<div class="sub" style="margin-top:6px">大戶＝持股達所選張數（100、400、1000 張）以上的股東，來源為集保戶股權分散表。訊號僅為統計提示，不構成投資建議。</div>
+</section>
+
+<section id="im" class="card hide">
+<h2>① 法人買賣超（每行一筆）</h2>
+<div class="sub">格式：代號,名稱,日期,外資,投信,自營（單位：張，可直接從 Excel 貼上）</div>
+<textarea id="i_c" placeholder="2330,台積電,2026-12-30,1200,-300,150"></textarea>
+<h2 style="margin-top:12px">② 大戶持股（每週、每個級距一筆）</h2>
+<div class="sub">格式：代號,名稱,日期,級距（100、400 或 1000）,持股%,大戶人數,總股東人數</div>
+<textarea id="i_h" placeholder="2330,台積電,2026-12-26,1000,78.45,196,1620000"></textarea>
+<div class="bar" style="margin-top:10px"><button id="i_go">匯入並取代</button><button class="g" id="i_sm">還原範例資料</button><span class="sub" id="i_msg"></span></div>
+<div class="sub">資料來源建議：證交所三大法人買賣超日報、集保戶股權分散表（TDCC 開放資料）。資料只存在這台裝置的瀏覽器。</div>
+</section>
+</main>
+<script>
+(function(){
+var KEY="chip-v1",S={chips:[],holders:[],sample:true};
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?"":s).replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}
+function f(n,d){return n==null?"–":n.toLocaleString("zh-TW",{maximumFractionDigits:d==null?0:d})}
+function sg(n,d){return n==null?"–":(n>0?"+":"")+f(n,d)}
+function cl(n){return n>0?"up":(n<0?"dn":"")}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function sample(){
+var seed=7;function r(){seed=(seed*9301+49297)%233280;return seed/233280}
+var st=[["2330","台積電"],["2317","鴻海"],["2454","聯發科"],["2308","台達電"],["2382","廣達"],["3231","緯創"],["2603","長榮"],["2881","富邦金"]];
+var c=[],h=[],d,i,k;
+var days=["2026-12-22","2026-12-23","2026-12-24","2026-12-25","2026-12-26","2026-12-29","2026-12-30"];
+st.forEach(function(s){days.forEach(function(x){c.push([s[0],s[1],x,Math.round((r()-.45)*3000),Math.round((r()-.5)*800),Math.round((r()-.5)*400)])})
+var b0=20+r()*40,t0=200000+Math.round(r()*900000);[100,400,1000].forEach(function(T,ti){var p=b0+(2-ti)*12,n=(3-ti)*120+Math.round(r()*60),t=t0;["2026-11-28","2026-12-05","2026-12-12","2026-12-19","2026-12-26"].forEach(function(x){p+=(r()-.45)*1.4;n+=Math.round((r()-.45)*6);t+=Math.round((r()-.5)*20000);h.push({code:s[0],name:s[1],date:x,t:T,a:+p.toFixed(2),b:n,c:t})})})});
+S.chips=c.map(row);S.holders=h;S.sample=true}
+function row(a){return{code:a[0],name:a[1],date:a[2],a:+a[3],b:+a[4],c:+a[5]}}
+try{var raw=localStorage.getItem(KEY);if(raw)S=JSON.parse(raw)}catch(e){}
+if(!S.chips||!S.chips.length)sample();
+function nd(x){return String(x).replace(/[\/\-]/g,"")}
+function parse(t,min,H){var o=[];t.split(/\r?\n/).forEach(function(l){var p=l.split(/[,\t]/).map(function(s){return s.trim().replace(/,/g,"")});
+if(p.length<min||!/^\d{4}[\/\-]?\d{2}[\/\-]?\d{2}$/.test(p[2]))return;
+var s=H?4:3,v=p.slice(s,s+3).map(parseFloat);if(v.some(isNaN))return;
+var x={code:p[0],name:p[1],date:p[2],a:v[0],b:v[1],c:v[2]};if(H)x.t=+p[3];o.push(x)});return o}
+function banner(){$("bn").textContent=S.sample?"目前顯示的是範例資料（數字為隨機產生，非真實行情）。請到「匯入資料」貼上你的真實資料。":(S.upd?"自動更新資料，更新時間 "+S.upd+"（台灣時間）":"使用你匯入的資料。");$("bn").style.display="block"}
+function rank(){
+var ds=[];S.chips.forEach(function(x){if(ds.indexOf(x.date)<0)ds.push(x.date)});
+ds.sort(function(a,b){return nd(a)-nd(b)});
+var n=+$("r_per").value,use=ds.slice(-n),src=$("r_src").value,dir=+$("r_dir").value,m={};
+S.chips.forEach(function(x){if(use.indexOf(x.date)<0)return;
+var v=src=="all"?x.a+x.b+x.c:src=="fi"?x.a:src=="it"?x.b:x.c;
+var k=x.code;m[k]=m[k]||{code:k,name:x.name,v:0};m[k].v+=v});
+var a=Object.keys(m).map(function(k){return m[k]}).filter(function(x){return dir>0?x.v>0:x.v<0});
+a.sort(function(x,y){return dir>0?y.v-x.v:x.v-y.v});a=a.slice(0,30);
+$("r_info").textContent=use.length?use[0]+(use.length>1?" ～ "+use[use.length-1]:""):"";
+$("r_body").innerHTML=a.length?a.map(function(x,i){return '<tr class="cl" data-c="'+esc(x.code)+'"><td>'+(i+1)+'</td><td class="l">'+esc(x.code)+' '+esc(x.name)+'</td><td class="'+cl(x.v)+'">'+sg(x.v)+'</td></tr>'}).join(""):'<tr><td colspan="3" class="empty">沒有資料</td></tr>'}
+function spark(v){if(v.length<2)return"";var mn=Math.min.apply(0,v),mx=Math.max.apply(0,v),rg=mx-mn||1;
+var pts=v.map(function(y,i){return (i*(70/(v.length-1))+2).toFixed(1)+","+(20-(y-mn)/rg*16).toFixed(1)}).join(" ");
+var up=v[v.length-1]>=v[0];
+return '<svg width="76" height="24" viewBox="0 0 76 24"><polyline points="'+pts+'" fill="none" stroke="'+(up?"#d93636":"#1a9a53")+'" stroke-width="1.8"/></svg>'}
+function hold(){
+var T=$("h_tier").value,g={};S.holders.forEach(function(x){if(String(x.t)===T)(g[x.code]=g[x.code]||[]).push(x)});
+var q=$("h_q").value.trim().toLowerCase(),ord=+$("h_ord").value,a=[];
+Object.keys(g).forEach(function(k){var r=g[k].sort(function(x,y){return nd(x.date)-nd(y.date)});var L=r[r.length-1],P=r.length>1?r[r.length-2]:null;
+if(q&&(L.code+L.name).toLowerCase().indexOf(q)<0)return;
+a.push({L:L,P:P,r:r,d:P?L.a-P.a:0,dn:P?L.b-P.b:null,dt:P?L.c-P.c:null})});
+a.sort(function(x,y){return ord>0?y.d-x.d:x.d-y.d});
+$("h_body").innerHTML=a.length?a.map(function(x){var sig="";
+if(x.P&&x.d>=0.5&&x.dt<0)sig='<span class="tag t1">籌碼集中</span>';
+else if(x.P&&x.d<=-0.5&&x.dt>0)sig='<span class="tag t2">籌碼分散</span>';
+else if(x.P&&x.d>=0.5)sig='<span class="tag t1">大戶增持</span>';
+else if(x.P&&x.d<=-0.5)sig='<span class="tag t2">大戶減持</span>';
+return '<tr><td class="l">'+esc(x.L.code)+' '+esc(x.L.name)+'</td><td>'+esc(x.L.date)+'</td><td>'+f(x.L.a,2)+'%</td><td class="'+cl(x.d)+'">'+(x.P?sg(x.d,2)+" pp":"–")+'</td><td>'+f(x.L.b)+' <span class="sub">('+sg(x.dn)+')</span></td><td>'+f(x.L.c)+' <span class="sub">('+sg(x.dt)+')</span></td><td>'+spark(x.r.map(function(y){return y.a}))+'</td><td class="l">'+sig+'</td></tr>'}).join(""):'<tr><td colspan="8" class="empty">沒有符合的資料</td></tr>'}
+function tab(t){["rk","hd","im"].forEach(function(i){$(i).classList.toggle("hide",i!==t)});
+document.querySelectorAll(".tabs button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-t")===t)})}
+document.querySelector(".tabs").addEventListener("click",function(e){var t=e.target.getAttribute("data-t");if(t)tab(t)});
+["r_dir","r_src","r_per"].forEach(function(i){$(i).onchange=rank});
+$("h_q").oninput=hold;$("h_tier").onchange=hold;$("h_ord").onchange=hold;
+$("r_body").addEventListener("click",function(e){var tr=e.target.closest("tr");if(!tr||!tr.getAttribute("data-c"))return;$("h_q").value=tr.getAttribute("data-c");hold();tab("hd")});
+$("i_go").onclick=function(){var c=parse($("i_c").value,6),h=parse($("i_h").value,7,1);
+if(!c.length&&!h.length){$("i_msg").textContent="沒有讀到有效資料，請確認格式與日期（例：2026-12-30）";return}
+if(c.length)S.chips=c;if(h.length)S.holders=h;
+if(!S.chips.length)sample();else S.sample=false;
+if(c.length&&!h.length){}
+S.sample=false;save();banner();rank();hold();$("i_msg").textContent="已匯入：法人 "+c.length+" 筆、大戶 "+h.length+" 筆"};
+$("i_sm").onclick=function(){sample();save();banner();rank();hold();$("i_msg").textContent="已還原範例資料"};
+banner();rank();hold();
+fetch("data.json",{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){if(!d.chips||!d.chips.length)return;S.chips=d.chips;S.holders=d.holders||[];S.sample=false;S.upd=d.updated;banner();rank();hold()}).catch(function(){});
+})();
+</script>
+</body>
+</html>
