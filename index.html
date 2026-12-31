@@ -47,7 +47,7 @@ h2{font-size:16px;margin:0 0 6px}
 <div class="banner" id="bn"></div>
 <div class="tabs">
 <button data-t="rk" class="on">買賣超排行</button>
-<button data-t="hd">大戶籌碼變化</button>
+<button data-t="sc">選股條件</button><button data-t="hd">大戶籌碼變化</button>
 <button data-t="im">匯入資料</button>
 </div>
 
@@ -58,8 +58,21 @@ h2{font-size:16px;margin:0 0 6px}
 <select id="r_per"><option value="1">當日</option><option value="5">近 5 日</option><option value="20">近 20 日</option></select>
 <span class="sub" id="r_info"></span>
 </div>
-<div class="tw"><table><thead><tr><th>#</th><th class="l">股票</th><th>買賣超（張）</th></tr></thead><tbody id="r_body"></tbody></table></div>
+<div class="tw"><table><thead><tr><th>#</th><th class="l">股票</th><th>買賣超（張）</th><th>收盤（漲跌）</th></tr></thead><tbody id="r_body"></tbody></table></div>
 <div class="sub" style="margin-top:6px">點一檔股票可跳到它的大戶變化。</div>
+</section>
+
+<section id="sc" class="card hide">
+<div class="bar">
+<label><input type="checkbox" id="s_w" checked> 大戶連續</label>
+<select id="s_n"><option value="1">1</option><option value="2" selected>2</option></select><span>週增加</span>
+<select id="s_tier"><option value="100">100 張以上</option><option value="400" selected>400 張以上</option><option value="1000">1000 張以上</option></select>
+<label><input type="checkbox" id="s_f" checked> 外資投信同買</label>
+<select id="s_per"><option value="1">當日</option><option value="5">近 5 日合計</option></select>
+</div>
+<div class="sub" id="s_info" style="margin-bottom:8px"></div>
+<div class="tw"><table><thead><tr><th>股票</th><th>收盤（漲跌）</th><th>外資（張）</th><th>投信（張）</th><th>大戶持股 %（週變化 pp）</th></tr></thead><tbody id="s_body"></tbody></table></div>
+<div class="sub" style="margin-top:6px">點一檔股票可跳到它的大戶變化。條件僅為統計篩選，不構成投資建議。</div>
 </section>
 
 <section id="hd" class="card hide">
@@ -67,7 +80,7 @@ h2{font-size:16px;margin:0 0 6px}
 <input id="h_q" placeholder="搜尋代號或名稱"><select id="h_tier"><option value="100">100 張以上</option><option value="400">400 張以上</option><option value="1000" selected>1000 張以上</option></select>
 <select id="h_ord"><option value="1">大戶週增最多</option><option value="-1">大戶週減最多</option></select>
 </div>
-<div class="tw"><table><thead><tr><th>股票</th><th>資料日</th><th>大戶持股 %</th><th>週變化</th><th>大戶人數</th><th>總股東數</th><th>走勢</th><th class="l">訊號</th></tr></thead><tbody id="h_body"></tbody></table></div>
+<div class="tw"><table><thead><tr><th>股票</th><th>收盤（漲跌）</th><th>大戶持股 %</th><th>週變化</th><th>大戶人數</th><th>總股東數</th><th>走勢</th><th class="l">訊號</th></tr></thead><tbody id="h_body"></tbody></table></div>
 <div class="sub" style="margin-top:6px">大戶＝持股達所選張數（100、400、1000 張）以上的股東，來源為集保戶股權分散表。訊號僅為統計提示，不構成投資建議。</div>
 </section>
 
@@ -108,7 +121,11 @@ if(p.length<min||!/^\d{4}[\/\-]?\d{2}[\/\-]?\d{2}$/.test(p[2]))return;
 var s=H?4:3,v=p.slice(s,s+3).map(parseFloat);if(v.some(isNaN))return;
 var x={code:p[0],name:p[1],date:p[2],a:v[0],b:v[1],c:v[2]};if(H)x.t=+p[3];o.push(x)});return o}
 function banner(){$("bn").textContent=S.sample?"目前顯示的是範例資料（數字為隨機產生，非真實行情）。請到「匯入資料」貼上你的真實資料。":(S.upd?"自動更新資料，更新時間 "+S.upd+"（台灣時間）":"使用你匯入的資料。");$("bn").style.display="block"}
-function rank(){
+var PX={};
+function mkpx(){PX={};var g={};S.chips.forEach(function(x){if(x.p>0)(g[x.code]=g[x.code]||[]).push(x)});
+Object.keys(g).forEach(function(k){var r=g[k].sort(function(a,b){return nd(a.date)-nd(b.date)}),L=r[r.length-1],P=r[r.length-2];PX[k]={p:L.p,c:P?(L.p-P.p)/P.p*100:null}})}
+function pxh(k){var x=PX[k];return x?'<td>'+f(x.p,2)+' <span class="'+cl(x.c)+'">'+(x.c==null?"":sg(x.c,2)+"%")+'</span></td>':'<td>–</td>'}
+function rank(){mkpx();
 var ds=[];S.chips.forEach(function(x){if(ds.indexOf(x.date)<0)ds.push(x.date)});
 ds.sort(function(a,b){return nd(a)-nd(b)});
 var n=+$("r_per").value,use=ds.slice(-n),src=$("r_src").value,dir=+$("r_dir").value,m={};
@@ -118,7 +135,7 @@ var k=x.code;m[k]=m[k]||{code:k,name:x.name,v:0};m[k].v+=v});
 var a=Object.keys(m).map(function(k){return m[k]}).filter(function(x){return dir>0?x.v>0:x.v<0});
 a.sort(function(x,y){return dir>0?y.v-x.v:x.v-y.v});a=a.slice(0,30);
 $("r_info").textContent=use.length?use[0]+(use.length>1?" ～ "+use[use.length-1]:""):"";
-$("r_body").innerHTML=a.length?a.map(function(x,i){return '<tr class="cl" data-c="'+esc(x.code)+'"><td>'+(i+1)+'</td><td class="l">'+esc(x.code)+' '+esc(x.name)+'</td><td class="'+cl(x.v)+'">'+sg(x.v)+'</td></tr>'}).join(""):'<tr><td colspan="3" class="empty">沒有資料</td></tr>'}
+$("r_body").innerHTML=a.length?a.map(function(x,i){return '<tr class="cl" data-c="'+esc(x.code)+'"><td>'+(i+1)+'</td><td class="l">'+esc(x.code)+' '+esc(x.name)+'</td><td class="'+cl(x.v)+'">'+sg(x.v)+'</td>'+pxh(x.code)+'</tr>'}).join(""):'<tr><td colspan="4" class="empty">沒有資料</td></tr>'}
 function spark(v){if(v.length<2)return"";var mn=Math.min.apply(0,v),mx=Math.max.apply(0,v),rg=mx-mn||1;
 var pts=v.map(function(y,i){return (i*(70/(v.length-1))+2).toFixed(1)+","+(20-(y-mn)/rg*16).toFixed(1)}).join(" ");
 var up=v[v.length-1]>=v[0];
@@ -135,8 +152,25 @@ if(x.P&&x.d>=0.5&&x.dt<0)sig='<span class="tag t1">籌碼集中</span>';
 else if(x.P&&x.d<=-0.5&&x.dt>0)sig='<span class="tag t2">籌碼分散</span>';
 else if(x.P&&x.d>=0.5)sig='<span class="tag t1">大戶增持</span>';
 else if(x.P&&x.d<=-0.5)sig='<span class="tag t2">大戶減持</span>';
-return '<tr><td class="l">'+esc(x.L.code)+' '+esc(x.L.name)+'</td><td>'+esc(x.L.date)+'</td><td>'+f(x.L.a,2)+'%</td><td class="'+cl(x.d)+'">'+(x.P?sg(x.d,2)+" pp":"–")+'</td><td>'+f(x.L.b)+' <span class="sub">('+sg(x.dn)+')</span></td><td>'+f(x.L.c)+' <span class="sub">('+sg(x.dt)+')</span></td><td>'+spark(x.r.map(function(y){return y.a}))+'</td><td class="l">'+sig+'</td></tr>'}).join(""):'<tr><td colspan="8" class="empty">沒有符合的資料</td></tr>'}
-function tab(t){["rk","hd","im"].forEach(function(i){$(i).classList.toggle("hide",i!==t)});
+return '<tr><td class="l">'+esc(x.L.code)+' '+esc(x.L.name)+'</td>'+pxh(x.L.code)+'<td>'+f(x.L.a,2)+'%</td><td class="'+cl(x.d)+'">'+(x.P?sg(x.d,2)+" pp":"–")+'</td><td>'+f(x.L.b)+' <span class="sub">('+sg(x.dn)+')</span></td><td>'+f(x.L.c)+' <span class="sub">('+sg(x.dt)+')</span></td><td>'+spark(x.r.map(function(y){return y.a}))+'</td><td class="l">'+sig+'</td></tr>'}).join(""):'<tr><td colspan="8" class="empty">沒有符合的資料</td></tr>';screen()}
+function screen(){
+var T=$("s_tier").value,N=+$("s_n").value,per=+$("s_per").value,w=$("s_w").checked,fb=$("s_f").checked;
+var ds=[];S.chips.forEach(function(x){if(ds.indexOf(x.date)<0)ds.push(x.date)});ds.sort(function(a,b){return nd(a)-nd(b)});
+var use=ds.slice(-per),cum={};
+S.chips.forEach(function(x){if(use.indexOf(x.date)<0)return;var o=cum[x.code]=cum[x.code]||{name:x.name,a:0,b:0};o.a+=x.a;o.b+=x.b});
+var g={},wk={};S.holders.forEach(function(x){if(String(x.t)!==T)return;(g[x.code]=g[x.code]||[]).push(x);wk[x.date]=1});
+var nw=Object.keys(wk).length,out=[];
+Object.keys(cum).forEach(function(k){var c=cum[k],h=null,lastp=null;
+if(fb&&!(c.a>0&&c.b>0))return;
+if(w){var r=(g[k]||[]).sort(function(x,y){return nd(x.date)-nd(y.date)}),n=r.length;if(n<N+1)return;
+h=[];for(var i=0;i<N;i++)h.unshift(r[n-1-i].a-r[n-2-i].a);if(h.some(function(d){return d<=0}))return;lastp=r[n-1].a}
+out.push({k:k,name:c.name,a:c.a,b:c.b,h:h,lp:lastp})});
+out.sort(function(x,y){return (y.a+y.b)-(x.a+x.b)});
+$("s_info").textContent="符合 "+out.length+" 檔（最多顯示 100 檔）。大戶資料已累積 "+nw+" 週"+(w&&nw<N+1?"，需累積到 "+(N+1)+" 週才能判斷「連續 "+N+" 週增加」，目前可先把週數改成 1 或取消大戶條件。":"。");
+$("s_body").innerHTML=out.length?out.slice(0,100).map(function(x){return '<tr class="cl" data-c="'+esc(x.k)+'"><td class="l">'+esc(x.k)+' '+esc(x.name)+'</td>'+pxh(x.k)+'<td class="'+cl(x.a)+'">'+sg(x.a)+'</td><td class="'+cl(x.b)+'">'+sg(x.b)+'</td><td>'+(x.h?f(x.lp,2)+'% <span class="sub">('+x.h.map(function(d){return sg(d,2)}).join(" / ")+')</span>':"–")+'</td></tr>'}).join(""):'<tr><td colspan="5" class="empty">沒有符合條件的股票</td></tr>'}
+["s_w","s_n","s_tier","s_f","s_per"].forEach(function(i){$(i).onchange=screen});
+$("s_body").addEventListener("click",function(e){var tr=e.target.closest("tr");if(!tr||!tr.getAttribute("data-c"))return;$("h_q").value=tr.getAttribute("data-c");$("h_tier").value=$("s_tier").value;hold();tab("hd")});
+function tab(t){["rk","sc","hd","im"].forEach(function(i){$(i).classList.toggle("hide",i!==t)});
 document.querySelectorAll(".tabs button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-t")===t)})}
 document.querySelector(".tabs").addEventListener("click",function(e){var t=e.target.getAttribute("data-t");if(t)tab(t)});
 ["r_dir","r_src","r_per"].forEach(function(i){$(i).onchange=rank});
